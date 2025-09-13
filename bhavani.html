@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Smart Campus Assistant</title>
+  <style>
+    :root{
+      --bg:#0f172a;
+      --panel:#111827;
+      --muted:#94a3b8;
+      --text:#e5e7eb;
+      --accent:#22c55e;
+      --accent-dark:#16a34a;
+      --user:#2563eb;
+      --bot:#374151;
+      --chip:#1f2937;
+      --chip-border:#334155;
+      --warning:#f59e0b;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      background:linear-gradient(160deg,#0b1024, #0f172a 40%, #0a122a 100%);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,"Noto Sans",sans-serif;
+      color:var(--text);
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:16px;
+    }
+    .app{
+      width:100%;
+      max-width:900px;
+      background:rgba(17,24,39,0.85);
+      backdrop-filter:blur(8px);
+      border:1px solid #1f2937;
+      border-radius:16px;
+      overflow:hidden;
+      box-shadow:0 10px 40px rgba(0,0,0,0.45);
+    }
+    header{
+      padding:16px 20px;
+      border-bottom:1px solid #1f2937;
+      display:flex;
+      align-items:center;
+      gap:12px;
+      background:linear-gradient(180deg,#0b132a, #111827);
+    }
+    .logo{
+      width:38px;height:38px;border-radius:10px;
+      display:grid;place-items:center;
+      background:radial-gradient(circle at 30% 30%, #34d399, #10b981 60%, #065f46);
+      color:white;font-weight:700;letter-spacing:0.5px;
+      box-shadow:inset 0 0 12px rgba(255,255,255,0.2), 0 0 20px rgba(16,185,129,0.35);
+    }
+    header h1{
+      margin:0;font-size:18px;font-weight:700;
+    }
+    header p{
+      margin:0;color:var(--muted);font-size:12px;
+    }
+    .main{
+      display:grid;
+      grid-template-columns: 1fr 280px;
+      gap:0;
+    }
+    .chat{
+      height:68vh; min-height:420px; max-height:70vh;
+      overflow:auto; padding:18px; display:flex; flex-direction:column; gap:14px;
+      scroll-behavior:smooth;
+    }
+    .msg{
+      display:flex; gap:10px; align-items:flex-start;
+      max-width:90%;
+    }
+    .msg.bot{ align-self:flex-start; }
+    .msg.user{ align-self:flex-end; flex-direction: row-reverse; }
+    .bubble{
+      padding:12px 14px; border-radius:14px; line-height:1.45;
+      font-size:14px; white-space:pre-wrap;
+      border:1px solid #263244;
+    }
+    .bot .bubble{ background:var(--bot); color:var(--text); }
+    .user .bubble{ background:var(--user); color:white; border-color:#1e40af; }
+    .time{
+      font-size:11px; color:var(--muted); margin-top:4px;
+    }
+    .typing{ display:inline-flex; gap:6px; align-items:center; }
+    .typing-dot{
+      width:6px; height:6px; border-radius:50%; background:#9ca3af; opacity:0.3;
+      animation: blink 1.2s infinite;
+    }
+    .typing-dot:nth-child(2){ animation-delay:0.2s; }
+    .typing-dot:nth-child(3){ animation-delay:0.4s; }
+    @keyframes blink{ 0%,100%{opacity:0.3} 50%{opacity:1} }
+
+    .side{
+      border-left:1px solid #1f2937; padding:16px; background:#0f172a;
+      display:flex; flex-direction:column; gap:12px;
+    }
+    .card{
+      background:#111827; border:1px solid #1f2937; border-radius:12px; padding:12px;
+    }
+    .card h3{ margin:4px 0 6px; font-size:14px; }
+    .chips{ display:flex; flex-wrap:wrap; gap:8px; }
+    .chip{
+      background:var(--chip); color:#d1d5db; border:1px solid var(--chip-border);
+      border-radius:999px; padding:8px 10px; font-size:12px; cursor:pointer;
+    }
+    .chip:hover{ border-color:#475569; }
+
+    .input-bar{
+      display:flex; gap:10px; padding:12px; border-top:1px solid #1f2937; background:#0b1224;
+    }
+    .input-bar input{
+      flex:1; padding:12px 14px; border-radius:12px; border:1px solid #263244;
+      background:#0f172a; color:var(--text); outline:none; font-size:14px;
+    }
+    .input-bar button{
+      background:var(--accent); color:#052e16; border:none; padding:12px 16px;
+      border-radius:12px; font-weight:700; cursor:pointer;
+    }
+    .input-bar button:hover{ background:var(--accent-dark); color:#052e16; }
+
+    .small{ font-size:12px; color:var(--muted); }
+    .list{ margin:8px 0 0 0; padding-left:16px; }
+    .list li{ margin:4px 0; }
+    .kbd{
+      font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      background:#0b132a; border:1px solid #1f2937; border-radius:6px; padding:2px 6px;
+      color:#a7f3d0; font-size:12px;
+    }
+
+    @media (max-width: 860px){
+      .main{ grid-template-columns: 1fr; }
+      .side{ display:none; }
+      .chat{ height:75vh; max-height:none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="Smart Campus Assistant">
+    <header>
+      <div class="logo" aria-hidden="true">AI</div>
+      <div>
+        <h1>Smart Campus Assistant</h1>
+        <p>Ask about schedules, facilities, dining, library, and admin procedures</p>
+      </div>
+    </header>
+
+    <div class="main">
+      <div class="chat" id="chat" aria-live="polite"></div>
+
+      <aside class="side">
+        <div class="card">
+          <h3>Quick suggestions</h3>
+          <div class="chips" id="chips">
+            <button class="chip">today’s schedule</button>
+            <button class="chip">dining menu</button>
+            <button class="chip">library hours</button>
+            <button class="chip">where is gym?</button>
+            <button class="chip">how to pay fees?</button>
+            <button class="chip">bus timings</button>
+            <button class="chip">facilities list</button>
+            <button class="chip">contact admin</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Tips</h3>
+          <ul class="list small">
+            <li>Ask <span class="kbd">help</span> to see what I can do.</li>
+            <li>Try <span class="kbd">schedule on Monday</span> or <span class="kbd">where is lab 204</span>.</li>
+            <li>Use keywords: <span class="kbd">dining</span>, <span class="kbd">library</span>, <span class="kbd">fees</span>, <span class="kbd">bus</span>, <span class="kbd">hostel</span>.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+
+    <div class="input-bar">
+      <input id="input" type="text" placeholder="Type your question... (e.g., today’s schedule, dining menu, library hours)" autocomplete="off" />
+      <button id="send" aria-label="Send message">Send</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================
+    // CAMPUS DATA (EDIT HERE)
+    // =========================
+    const CAMPUS_DB = {
+      meta: {
+        campusName: "Greenfield Institute of Technology",
+        timezone: "Asia/Kolkata" // Used for "today" awareness
+      },
+      schedules: {
+        // Example weekly schedule (customize for your campus)
+        monday: [
+          { time: "09:00 - 10:00", course: "CS101: Intro to Programming", room: "Block A - 102", teacher: "Dr. Rao" },
+          { time: "10:15 - 11:15", course: "MA101: Calculus I", room: "Block B - 204", teacher: "Prof. Singh" },
+          { time: "11:30 - 12:30", course: "HS101: Communication Skills", room: "Block C - 105", teacher: "Ms. Das" }
+        ],
+        tuesday: [
+          { time: "09:30 - 11:00", course: "CS102: Data Structures", room: "Lab L2", teacher: "Dr. Gupta" },
+          { time: "11:15 - 12:15", course: "PH101: Physics", room: "Block D - 301", teacher: "Dr. Iyer" }
+        ],
+        wednesday: [
+          { time: "10:00 - 11:30", course: "EE101: Basic Electronics", room: "Block E - 210", teacher: "Mr. Khan" },
+          { time: "14:00 - 16:00", course: "CS103: Web Lab", room: "Lab L1", teacher: "Ms. Priya" }
+        ],
+        thursday: [
+          { time: "09:00 - 10:30", course: "MA101: Calculus I", room: "Block B - 204", teacher: "Prof. Singh" },
+          { time: "13:30 - 15:00", course: "CS101: Intro to Programming", room: "Block A - 102", teacher: "Dr. Rao" }
+        ],
+        friday: [
+          { time: "09:00 - 10:00", course: "PH101: Physics", room: "Block D - 301", teacher: "Dr. Iyer" },
+          { time: "10:15 - 12:15", course: "CS104: Databases", room: "Lab DB-1", teacher: "Dr. Nair" }
+        ],
+        saturday: [
+          { time: "10:00 - 12:00", course: "Workshop: Career Skills", room: "Auditorium", teacher: "Training Cell" }
+        ],
+        sunday: []
+      },
+      facilities: [
+        { name: "Central Library", location: "Block L - Ground Floor", hours: "Mon-Sat 8:00 - 20:00", contact: "040-1234-567" },
+        { name: "Gym", location: "Sports Complex - 1st Floor", hours: "Daily 6:00 - 22:00", contact: "sports@git.edu" },
+        { name: "Cafeteria", location: "Students' Square", hours: "Daily 8:00 - 21:00", contact: "040-9876-543" },
+        { name: "Admin Office", location: "Block A - 1st Floor", hours: "Mon-Fri 9:30 - 17:30", contact: "admin@git.edu" },
+        { name: "Health Center", location: "Near Gate 2", hours: "24x7 (on-call at night)", contact: "040-2222-333" },
+        { name: "Bus Bay", location: "North Parking", hours: "As per routes", contact: "transport@git.edu" }
+      ],
+      dining: {
+        venues: [
+          {
+            name: "Main Canteen",
+            hours: "Daily 8:00 - 21:00",
+            specials: ["Masala Dosa", "Veg Biryani", "Paneer Wrap", "Tea/Coffee"],
+            payments: ["Cash", "UPI", "SmartCard"]
+          },
+          {
+            name: "Hostel Mess",
+            hours: "Breakfast 7:30-9:00 | Lunch 12:30-14:00 | Dinner 19:30-21:00",
+            specials: ["Idli-Sambar", "Dal Tadka", "Chicken Curry (Wed/Fri)", "Curd Rice"],
+            payments: ["Prepaid"]
+          },
+          {
+            name: "Cafe Byte",
+            hours: "Mon-Sat 9:00 - 18:00",
+            specials: ["Sandwiches", "Pasta", "Cold Coffee", "Brownies"],
+            payments: ["UPI", "Cards"]
+          }
+        ]
+      },
+      library: {
+        hours: "Mon-Sat 8:00 - 20:00, Sun 10:00 - 16:00",
+        services: [
+          "Book lending (max 3 books, 14 days)",
+          "Digital library access (Journals & eBooks)",
+          "Reading rooms & group study rooms",
+          "Reference desk & research assistance",
+          "Printing & photocopy (paid)"
+        ],
+        borrowing: {
+          students: { limit: 3, days: 14, finePerDay: "₹2/day after due date" },
+          faculty: { limit: 6, days: 30, finePerDay: "₹0 after 7-day grace, then ₹2/day" }
+        },
+        contacts: [
+          { type: "Help Desk", value: "040-1234-567" },
+          { type: "Email", value: "library@git.edu" }
+        ]
+      },
+      admin: {
+        procedures: [
+          { topic: "Admissions", steps: [
+              "Fill online application form",
+              "Upload documents (10th/12th marks, ID, photo)",
+              "Pay application fee (UPI/Card/NetBanking)",
+              "Check merit list & counseling schedule"
+            ],
+            contact: "admissions@git.edu"
+          },
+          { topic: "Fee Payment", steps: [
+              "Login to student portal",
+              "Navigate to Fees > Pending Dues",
+              "Choose payment method (UPI/Card/NetBanking)",
+              "Download receipt after successful payment"
+            ],
+            contact: "accounts@git.edu"
+          },
+          { topic: "Bonafide Certificate", steps: [
+              "Submit request in Admin Office or via portal",
+              "Processing time: 2 working days",
+              "Collect from Admin Desk with ID"
+            ],
+            contact: "admin@git.edu"
+          },
+          { topic: "Hostel Allotment", steps: [
+              "Apply via Hostel section in student portal",
+              "Pay hostel fee (if allotted)",
+              "Collect keys from Warden Office"
+            ],
+            contact: "hostel@git.edu"
+          },
+          { topic: "Transport/Bus Pass", steps: [
+              "Submit route request in Transport module",
+              "Upload photo & ID",
+              "Collect pass from Transport Office"
+            ],
+            contact: "transport@git.edu"
+          }
+        ]
+      },
+      transport: {
+        buses: [
+          { route: "Miyapur - Campus", times: ["07:30", "08:00", "08:30", "17:30", "18:00"] },
+          { route: "Secunderabad - Campus", times: ["07:15", "07:50", "08:20", "17:20", "18:10"] },
+          { route: "Kukatpally - Campus", times: ["07:40", "08:10", "17:40", "18:20"] }
+        ],
+        contact: "transport@git.edu"
+      },
+      faqs: [
+        { q: "How to get ID card?", a: "Visit Admin Office with admission receipt and a passport photo. Issued within 2 days." },
+        { q: "Wi-Fi access?", a: "Use your student ID to register on the network portal; approval within 24 hours." },
+        { q: "How to apply for scholarship?", a: "Open Scholarships in student portal, check eligibility, upload documents, and submit before deadline." }
+      ]
+    };
+
+    // =========================
+    // UTILITIES
+    // =========================
+
+    const el = sel => document.querySelector(sel);
+    const chatEl = el('#chat');
+    const inputEl = el('#input');
+    const sendBtn = el('#send');
+
+    function nowIST() {
+      try {
+        return new Date(new Date().toLocaleString("en-US", { timeZone: CAMPUS_DB.meta.timezone || "Asia/Kolkata" }));
+      } catch {
+        return new Date();
+      }
+    }
+
+    function dayKeyFromText(text){
+      const map = {
+        monday:"monday", tuesday:"tuesday", wednesday:"wednesday",
+        thursday:"thursday", friday:"friday", saturday:"saturday", sunday:"sunday",
+        mon:"monday", tue:"tuesday", tues:"tuesday", wed:"wednesday",
+        thu:"thursday", thur:"thursday", fri:"friday", sat:"saturday", sun:"sunday",
+        today:"today", tomorrow:"tomorrow"
+      };
+      const t = text.toLowerCase();
+      for (const k in map){ if (t.includes(k)) return map[k]; }
+      return null;
+    }
+
+    function formatSchedule(dayKey){
+      let targetDayKey = dayKey;
+      const today = nowIST();
+      if (dayKey === "today") {
+        targetDayKey = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"][today.getDay()];
+      } else if (dayKey === "tomorrow") {
+        const d = new Date(+today + 24*60*60*1000);
+        targetDayKey = ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"][d.getDay()];
+      }
+      if (!CAMPUS_DB.schedules[targetDayKey]) return "I don't have a schedule for that day.";
+      const items = CAMPUS_DB.schedules[targetDayKey];
+      if (!items || items.length === 0) return `No classes on ${cap(targetDayKey)}.`;
+      const lines = items.map(it => `• ${it.time} — ${it.course} (${it.room}, ${it.teacher})`);
+      return `${cap(targetDayKey)} schedule:\n` + lines.join("\n");
+    }
+
+    function cap(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
+
+    function listFacilities(){
+      return "Facilities:\n" + CAMPUS_DB.facilities.map(f =>
+        `• ${f.name} — ${f.location} | Hours: ${f.hours} | Contact: ${f.contact}`).join("\n");
+    }
+
+    function findFacilityByName(q){
+      const t = q.toLowerCase();
+      return CAMPUS_DB.facilities.find(f => t.includes(f.name.toLowerCase().split(" ")[0]) || t.includes(f.name.toLowerCase()));
+    }
+
+    function diningInfo(){
+      return CAMPUS_DB.dining.venues.map(v =>
+        `• ${v.name}\n  Hours: ${v.hours}\n  Specials: ${v.specials.join(", ")}\n  Payments: ${v.payments.join(", ")}`
+      ).join("\n\n");
+    }
+
+    function librarySummary(){
+      const b = CAMPUS_DB.library.borrowing;
+      const contacts = CAMPUS_DB.library.contacts.map(c => `${c.type}: ${c.value}`).join(" | ");
+      return `Library hours: ${CAMPUS_DB.library.hours}\nServices:\n- ${CAMPUS_DB.library.services.join("\n- ")}\n\nBorrowing:\n- Students: ${b.students.limit} books, ${b.students.days} days, Fine: ${b.students.finePerDay}\n- Faculty: ${b.faculty.limit} books, ${b.faculty.days} days, Fine: ${b.faculty.finePerDay}\n\nContacts: ${contacts}`;
+    }
+
+    function adminProcedure(topicQ){
+      const t = topicQ.toLowerCase();
+      const item = CAMPUS_DB.admin.procedures.find(p =>
+        t.includes(p.topic.toLowerCase().split(" ")[0]) || t.includes(p.topic.toLowerCase())
+      );
+      if (!item) return null;
+      return `${item.topic} — Steps:\n` + item.steps.map((s,i)=> `${i+1}. ${s}`).join("\n") + `\nContact: ${item.contact}`;
+    }
+
+    function busInfo(){
+      const lines = CAMPUS_DB.transport.buses.map(b => `• ${b.route}: ${b.times.join(", ")}`);
+      return "Bus timings:\n" + lines.join("\n") + `\nContact: ${CAMPUS_DB.transport.contact}`;
+    }
+
+    function faqSearch(q){
+      const t = q.toLowerCase();
+      const match = CAMPUS_DB.faqs.find(f => f.q.toLowerCase().includes(t) || t.includes(f.q.toLowerCase()));
+      if (match) return `${match.q}\n→ ${match.a}`;
+      // fuzzy: look for any keyword overlap
+      const words = t.split(/[^a-z0-9]+/).filter(Boolean);
+      const score = f => words.reduce((acc,w)=> acc + (f.q.toLowerCase().includes(w) ? 1 : 0), 0);
+      const best = CAMPUS_DB.faqs.map(f=>({f, s:score(f)})).sort((a,b)=>b.s-a.s)[0];
+      return best && best.s>0 ? `${best.f.q}\n→ ${best.f.a}` : null;
+    }
+
+    // =========================
+    // CHAT UI
+    // =========================
+
+    function addMsg(text, sender="bot"){
+      const row = document.createElement("div");
+      row.className = `msg ${sender}`;
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = text;
+      row.appendChild(bubble);
+      chatEl.appendChild(row);
+      chatEl.scrollTop = chatEl.scrollHeight;
+      return row;
+    }
+
+    function addTyping(){
+      const row = document.createElement("div");
+      row.className = "msg bot";
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      const dots = document.createElement("span");
+      dots.className = "typing";
+      dots.innerHTML = '<span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>';
+      bubble.appendChild(dots);
+      row.appendChild(bubble);
+      chatEl.appendChild(row);
+      chatEl.scrollTop = chatEl.scrollHeight;
+      return row;
+    }
+
+    function replaceTyping(typingRow, text){
+      typingRow.querySelector(".bubble").textContent = text;
+      chatEl.scrollTop = chatEl.scrollHeight;
+    }
+
+    function greet(){
+      const d = nowIST();
+      const hrs = d.getHours();
+      const greet = hrs<12 ? "Good morning" : hrs<17 ? "Good afternoon" : "Good evening";
+      addMsg(`${greet}! I’m your Smart Campus Assistant for ${CAMPUS_DB.meta.campusName}.\n\nYou can ask me things like:\n• today’s schedule\n• dining menu\n• library hours\n• where is gym?\n• how to pay fees?\n\nType "help" anytime.`);
+    }
+
+    function handleSend(){
+      const text = inputEl.value.trim();
+      if (!text) return;
+      addMsg(text, "user");
+      inputEl.value = "";
+      const typing = addTyping();
+      setTimeout(() => {
+        const reply = respond(text);
+        replaceTyping(typing, reply);
+      }, 450 + Math.min(1200, text.length*12));
+    }
+
+    // =========================
+    // INTENT HANDLER
+    // =========================
+
+    function respond(q){
+      const t = q.toLowerCase();
+
+      // Help
+      if (["help","menu","what can you do"].some(k=>t.includes(k))){
+        return [
+          "I can help with:",
+          "- Schedules: today’s schedule, schedule on Monday",
+          "- Facilities: facilities list, where is gym?",
+          "- Dining: dining menu, canteen hours",
+          "- Library: library hours, borrowing rules",
+          "- Admin: how to pay fees?, admissions steps, bonafide certificate",
+          "- Transport: bus timings, transport contact",
+          "- FAQs: ID card, Wi‑Fi, scholarships",
+          "",
+          "Tip: Try asking “where is Admin Office?” or “library services”."
+        ].join("\n");
+      }
+
+      // Schedule
+      if (/(schedule|timetable|class|classes)/.test(t)){
+        const dk = dayKeyFromText(t) || "today";
+        return formatSchedule(dk);
+      }
+
+      // Facilities listing
+      if (/(facilities|facility|sports|gym|library|cafeteria|canteen|health center|admin office|bus bay)/.test(t) && /list|show|facilities/.test(t)){
+        return listFacilities();
+      }
+
+      // Facility location lookup: "where is X"
+      if (/where\s+is|location|locate|directions/.test(t)){
+        const f = findFacilityByName(t);
+        if (f) return `${f.name} is at ${f.location}.\nHours: ${f.hours}\nContact: ${f.contact}`;
+        return "I couldn't find that facility. Try “facilities list”.";
+      }
+
+      // Dining
+      if (/(dining|canteen|mess|food|menu|cafeteria|cafe)/.test(t)){
+        return "Dining options:\n\n" + diningInfo();
+      }
+
+      // Library
+      if (/(library|book|borrow|return|fine|reading room|journal)/.test(t)){
+        return librarySummary();
+      }
+
+      // Admin procedures
+      if (/(admin|admission|admissions|fees|fee|bonafide|hostel|transport|bus pass|certificate|accounts)/.test(t)){
+        const p = adminProcedure(t);
+        if (p) return p;
+        // If specifically bus timings
+        if (/bus/.test(t) || /transport/.test(t)) return busInfo();
+        return "Please specify the procedure (e.g., admissions, fee payment, bonafide, hostel, transport).";
+      }
+
+      // Bus timings direct
+      if (/(bus timings|bus time|bus schedule)/.test(t)){
+        return busInfo();
+      }
+
+      // Day-specific quick ask
+      const dk = dayKeyFromText(t);
+      if (dk){
+        return formatSchedule(dk);
+      }
+
+      // FAQs
+      const faq = faqSearch(t);
+      if (faq){
+        return faq;
+      }
+
+      // Fallback with hints
+      return [
+        "I’m not sure yet, but I can help with:",
+        "• schedules (e.g., today’s schedule)",
+        "• dining (e.g., dining menu)",
+        "• library (e.g., library hours)",
+        "• admin procedures (e.g., how to pay fees?)",
+        "• transport (e.g., bus timings)",
+        "",
+        "You can also type “help”."
+      ].join("\n");
+    }
+
+    // =========================
+    // WIRE UP
+    // =========================
+
+    sendBtn.addEventListener("click", handleSend);
+    inputEl.addEventListener("keydown", (e)=>{ if (e.key==="Enter") handleSend(); });
+    document.getElementById("chips").addEventListener("click", (e)=>{
+      if (e.target.classList.contains("chip")){
+        inputEl.value = e.target.textContent;
+        handleSend();
+      }
+    });
+
+    // Initial greeting
+    greet();
+  </script>
+</body>
+</html>
